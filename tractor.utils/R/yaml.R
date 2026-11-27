@@ -8,7 +8,7 @@ readYaml <- function (fileNames)
     {
         text <- readLines(fileName, encoding="UTF-8")
         text <- ore.subst("^(\\s*[\\w-]+\\s*):(?! )", "\\1: ", text)
-        result <- c(result, yaml::yaml.load(paste(text, collapse="\n")))
+        result <- c(yaml::yaml.load(paste(text, collapse="\n")), result)
     }
     
     return (deduplicate(result))
