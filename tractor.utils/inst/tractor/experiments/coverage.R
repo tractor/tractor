@@ -71,6 +71,9 @@ runExperiment <- function ()
     requireArguments("mode", "output directory")
     mode <- match.arg(Arguments[1], c("instrument","report"))
     outDir <- expandFileName(Arguments[2])
+    
+    compiled <- getConfigVariable("CompiledCode", FALSE)
+    
     lib <- file.path(outDir, "lib")
     traceDir <- file.path(outDir, "traces")
     root <- normalizePath(Sys.getenv("TRACTOR_HOME"))
@@ -83,8 +86,6 @@ runExperiment <- function ()
         packages <- Arguments[-(1:2)]
         if (length(packages) == 0)
             packages <- basename(dirname(Sys.glob(file.path(root, "tractor.*", "DESCRIPTION"))))
-        
-        compiled <- getConfigVariable("CompiledCode", FALSE)
         
         dir.create(lib, recursive=TRUE, showWarnings=FALSE)
         dir.create(traceDir, showWarnings=FALSE)
