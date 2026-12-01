@@ -18,7 +18,10 @@ if (homePath == "") {
 tractorVersion <- readLines(file.path(homePath, "VERSION"))
 
 # Set the library path and load packages
-.libPaths(c(file.path(homePath, "lib", "R")))
+libraryPath <- Sys.getenv("TRACTOR_LIBRARY")
+if (libraryPath == "")
+    libraryPath <- file.path(homePath, "lib", "R")
+.libPaths(strsplit(libraryPath, .Platform$path.sep, fixed=TRUE)[[1]])
 
 library(arrg)
 library(tractor.utils)

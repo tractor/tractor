@@ -133,6 +133,8 @@ This example runs the 'track' script, generating moderately verbose output ('\-v
 .SH ENVIRONMENT VARIABLES
 At present the \fBtractor\fR program makes use of three environment variables, \fBTRACTOR_HOME\fR, \fBTRACTOR_PATH\fR and \fBTRACTOR_PACKAGES\fR, when looking for \fIscript\fR files. If no \fIscript\fR is found in the current or working directory, or in ~/\.tractor, the program next searches any directories given by the \fBTRACTOR_PATH\fR environment variable. (The format of this variable is the same as the standard \fBPATH\fR, with multiple directories separated by colons.) Next, any R packages specified in \fBTRACTOR_PACKAGES\fR are checked (a \fIscript\fR would need to be in its tractor/experiments subdirectory). The default search location, \fB$TRACTOR_HOME\fR/share/tractor/experiments, is searched last. 
 .PP
+R packages are loaded from the library given by \fBTRACTOR_LIBRARY\fR, which defaults to \fB$TRACTOR_HOME\fR/lib/R. Several libraries can be given, separated by colons, in which case they are searched in order. The system library is always searched last.
+.PP
 The working directory defaults to \fBTRACTOR_WORKING_DIR\fR if it is set. TractoR's use of colour in output can be suppressed by setting \fBTRACTOR_NOCOLOUR\fR or \fBTRACTOR_NOCOLOR\fR to a non-empty value.
 
 .SH DIAGNOSTICS

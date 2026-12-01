@@ -124,7 +124,9 @@ script_name=`echo $1 | sed 's/\.R$//'`
 
 [ $keep_log -eq 1 ] && log_file="$working_dir/tractor_${script_name}${TRACTOR_PLOUGH_ID+.}${TRACTOR_PLOUGH_ID}.log"
 
-[ -d "${TRACTOR_HOME}/lib/R" ] && export R_LIBS="${TRACTOR_HOME}/lib/R"
+# The package library (or libraries, colon-separated) used by TractoR
+export TRACTOR_LIBRARY="${TRACTOR_LIBRARY:-${TRACTOR_HOME}/lib/R}"
+export R_LIBS="$TRACTOR_LIBRARY"
 
 shift
 args="$@"

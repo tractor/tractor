@@ -132,7 +132,9 @@ script_name=`echo $1 | sed 's/\.R$//'`
 shift
 tractor_options="$@"
 
-[ -d "${TRACTOR_HOME}/lib/R" ] && export R_LIBS="${TRACTOR_HOME}/lib/R"
+# The package library (or libraries, colon-separated) used by TractoR
+export TRACTOR_LIBRARY="${TRACTOR_LIBRARY:-${TRACTOR_HOME}/lib/R}"
+export R_LIBS="$TRACTOR_LIBRARY"
 
 [ -z $COLUMNS ] && {
     type tput >/dev/null 2>&1
