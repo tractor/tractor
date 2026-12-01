@@ -15,7 +15,8 @@ defaults:
 jobs:
   # Main TractoR tests, on Linux only
   integration-check:
-    runs-on: ubuntu-latest
+    # Posit's R builds for newer Ubuntu releases (26.04+) start at R 4.0.3
+    runs-on: ${{ matrix.R == '3.6.2' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
