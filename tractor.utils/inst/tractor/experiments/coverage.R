@@ -1,5 +1,5 @@
 #@args mode, output directory, [package names]
-#@desc Measure combined test coverage of TractoR's core packages and experiment scripts. The "instrument" mode installs the named core packages (by default all of them) into a "lib" subdirectory of the output directory, with hooks added in the style of covr::package_coverage(), and writes a suitable value for the TRACTOR_LIBRARY environment variable to a "library" file there. Any TractoR process subsequently run with that library path and COVERAGE_DIR set to the "traces" subdirectory will record its coverage on exit. The "report" mode then merges the traces, prints a summary, and writes per-file results, the merged coverage object and a JSON file in Codecov's format into the output directory. Unlike package_coverage(), this works for several packages at once, because covr's own hooks reset the trace counters each time an instrumented package is loaded. The "covr" package must be installed.
+#@desc Measure combined test coverage of TractoR's core packages and experiment scripts. The "instrument" mode installs the named core packages (by default all of them) into a "lib" subdirectory of the output directory, with hooks added in the style of the covr package, and writes a suitable value for the TRACTOR_LIBRARY environment variable to a "library" file there. Any TractoR process subsequently run with that library path and COVERAGE_DIR set to the "traces" subdirectory will record its coverage on exit. The "report" mode then merges the traces, prints a summary, and writes per-file results, the merged coverage object and a JSON file in Codecov's format into the output directory.
 #@nohistory TRUE
 
 runExperiment <- function ()
@@ -136,7 +136,7 @@ runExperiment <- function ()
         print(byFile)
         sink()
 
-        # Codecov's own JSON format: {"coverage": {"<path>": {"<line>": <hits>, ...}, ...}}
+        # Codecov's JSON format: {"coverage": {"<path>": {"<line>": <hits>, ...}, ...}}
         json <- lapply(split(lines, lines$filename), function(x) {
             x <- x[order(x$line),]
             as.list(structure(x$value, names=x$line))
