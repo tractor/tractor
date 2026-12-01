@@ -76,7 +76,12 @@ bootstrapExperiment <- function (scriptFile, workingDirectory = getwd(), outputL
     }
     
     withReportrHandlers({
-        source(scriptFile)
+        # Functions registered on this hook (e.g. by coverage tooling) are
+        # called with the environment and path of the script after sourcing
+        hooks <- getHook("tractor.experimentSourced")
+        source(scriptFile, keep.source=(length(hooks) > 0))
+        for (hook in hooks)
+            hook(globalenv(), scriptFile)
         
         if (!is.null(breakpoint))
             setBreakpoint(scriptFile, breakpoint, nameonly=FALSE)
