@@ -1,6 +1,70 @@
 #@args mode, output directory, [package names]
-#@desc Measure combined test coverage of TractoR's core packages and experiment scripts. The "instrument" mode installs the named core packages (by default all of them) into a "lib" subdirectory of the output directory, instruments them using covr::instrument_packages(), and writes a suitable value for the TRACTOR_LIBRARY environment variable to a "library" file there. Any TractoR process subsequently run with that library path and COVR_TRACE_DIR set to the "traces" subdirectory will record its coverage on exit, including that of the experiment script it runs. The "report" mode then merges the traces, prints a summary, and writes per-file results, the merged coverage object and a JSON file in Codecov's format into the output directory. Requires covr 4.0.0 or later.
+#@desc Measure combined test coverage of TractoR's core packages and experiment scripts. The "instrument" mode installs the named core packages (by default all of them) into a "lib" subdirectory of the output directory, instruments them using covr::instrument_packages(), and writes a suitable value for the TRACTOR_LIBRARY environment variable to a "library" file there. Any TractoR process subsequently run with that library path and COVR_TRACE_DIR set to the "traces" subdirectory will record its coverage on exit, including that of the experiment script it runs. The "report" mode then merges the traces, prints a summary, and writes per-file results, the merged coverage object and a JSON file in Codecov's format into the output directory. If CompiledCode:true is given when instrumenting, C and C++ code is also built with gcov instrumentation (from a copy of each package's source, in a "src" subdirectory), and reported on using the "gcov" program. Requires covr 4.0.0 or later.
 #@nohistory TRUE
+
+# Line-level coverage of the compiled code in packages built from the given
+# copies of their source, using gcov
+compiledCoverage <- function (copies)
+{
+    result <- data.frame(filename=character(0), line=integer(0), value=numeric(0))
+    if (length(copies) == 0)
+        return (result)
+    
+    gcov <- Sys.which("gcov")
+    if (gcov == "")
+        report(OL$Error, "The \"gcov\" program is needed to report on the coverage of compiled code")
+    
+    for (copy in copies)
+    {
+        name <- basename(copy)
+        srcDir <- normalizePath(file.path(copy, "src"))
+        sources <- list.files(srcDir, "\\.(c|cc|cpp)$")
+        sources <- sources[file.exists(file.path(srcDir, sub("\\.\\w+$", ".gcno", sources))) & sources != "RcppExports.cpp"]
+        
+        # Each source file is processed separately, so that reports for any
+        # headers they share don't overwrite each other
+        for (source in sources)
+        {
+            # gcov needs to run where the code was compiled, to find it
+            gcovDir <- file.path(dirname(dirname(copy)), "gcov", name, source)
+            dir.create(gcovDir, recursive=TRUE, showWarnings=FALSE)
+            oldWorkingDir <- setwd(srcDir)
+            system2(gcov, c("-p", shQuote(source)), stdout=FALSE, stderr=FALSE)
+            setwd(oldWorkingDir)
+            reports <- list.files(srcDir, "\\.gcov$")
+            file.rename(file.path(srcDir,reports), file.path(gcovDir,reports))
+            
+            for (gcovFile in list.files(gcovDir, "\\.gcov$", full.names=TRUE))
+            {
+                # Lines take the form "<count>:<line number>:<code>", with
+                # count "-" for non-code lines and "#####" etc. for unrun ones
+                text <- readLines(gcovFile, warn=FALSE)
+                sourcePath <- sub("^\\s*-:\\s*0:Source:", "", grep("^\\s*-:\\s*0:Source:", text, value=TRUE)[1])
+                if (!grepl("^/", sourcePath))
+                    sourcePath <- file.path(srcDir, sourcePath)
+                sourcePath <- normalizePath(sourcePath, mustWork=FALSE)
+                # Files in subdirectories (vendored libraries) are excluded
+                if (dirname(sourcePath) != srcDir || basename(sourcePath) == "RcppExports.cpp")
+                    next
+                
+                fields <- regmatches(text, regexec("^\\s*([^:]+):\\s*([0-9]+):", text))
+                counts <- trimws(vapply(fields, function(x) if (length(x) == 3) x[2] else "-", ""))
+                lineNumbers <- as.integer(vapply(fields, function(x) if (length(x) == 3) x[3] else "0", ""))
+                code <- (counts != "-" & lineNumbers > 0)
+                if (!any(code))
+                    next
+                values <- suppressWarnings(as.numeric(gsub("[^0-9]", "", counts[code])))
+                values[is.na(values)] <- 0
+                result <- rbind(result, data.frame(filename=file.path(name,"src",substring(sourcePath,nchar(srcDir)+2L)), line=lineNumbers[code], value=values))
+            }
+        }
+    }
+    
+    # Sum over the reports from different source files
+    if (nrow(result) == 0)
+        return (result)
+    return (aggregate(value ~ filename + line, result, sum))
+}
 
 runExperiment <- function ()
 {
@@ -20,15 +84,42 @@ runExperiment <- function ()
         if (length(packages) == 0)
             packages <- basename(dirname(Sys.glob(file.path(root, "tractor.*", "DESCRIPTION"))))
         
+        compiled <- getConfigVariable("CompiledCode", FALSE)
+        
         dir.create(lib, recursive=TRUE, showWarnings=FALSE)
         dir.create(traceDir, showWarnings=FALSE)
+        
+        # Compiled code is built unoptimised and instrumented for gcov, which
+        # writes counts alongside the object files when each process exits
+        if (compiled)
+        {
+            makevars <- file.path(outDir, "Makevars")
+            writeLines(c(paste(c("CFLAGS","CXXFLAGS","CXX11FLAGS","CXX14FLAGS","CXX17FLAGS","CXX20FLAGS"), "+= -O0 --coverage"), "LDFLAGS += --coverage"), makevars)
+            Sys.setenv(R_MAKEVARS_USER=makevars)
+        }
         
         for (name in packages)
         {
             cat(paste0("Installing package \"", name, "\"... "))
+            
+            # Packages with compiled code are then built from a copy, to keep
+            # instrumented objects and their counts out of the source tree
+            path <- file.path(root, name)
+            if (compiled && dir.exists(file.path(path,"src")))
+            {
+                dir.create(file.path(outDir,"src"), showWarnings=FALSE)
+                file.copy(path, file.path(outDir,"src"), recursive=TRUE)
+                path <- file.path(outDir, "src", name)
+                unlink(list.files(file.path(path,"src"), "\\.(o|so|dll|gcno|gcda)$", full.names=TRUE))
+            }
+            
             # A failed installation only produces a warning, so promote it
-            tryCatch(utils::install.packages(file.path(root,name), lib=lib, repos=NULL, type="source", quiet=TRUE, INSTALL_opts=c("--with-keep.source","--with-keep.parse.data","--no-multiarch")),
+            tryCatch(utils::install.packages(path, lib=lib, repos=NULL, type="source", quiet=TRUE, INSTALL_opts=c("--with-keep.source","--with-keep.parse.data","--no-multiarch")),
                 warning=function(w) report(OL$Error, "Installation of package \"", name, "\" failed: ", conditionMessage(w)))
+            
+            # Discard counts from the post-installation load test
+            if (compiled)
+                unlink(list.files(file.path(path,"src"), "\\.gcda$", full.names=TRUE))
             cat("OK\n")
         }
         
@@ -49,8 +140,11 @@ runExperiment <- function ()
     }
     else
     {
-        # Package coverage, including packages that were never loaded
-        packageCoverage <- covr::trace_coverage(traceDir, lib=lib, relative_path=FALSE)
+        # Package coverage, including packages that were never loaded. Any
+        # built from copies are mapped back to their original source
+        copies <- list.dirs(file.path(outDir,"src"), recursive=FALSE)
+        paths <- if (length(copies) > 0) structure(file.path(root,basename(copies)), names=basename(copies))
+        packageCoverage <- covr::trace_coverage(traceDir, lib=lib, paths=paths, relative_path=FALSE)
         
         # Experiment script coverage, as saved by bootstrapExperiment()
         experimentFiles <- list.files(traceDir, "^tractor_experiment_", full.names=TRUE)
@@ -110,8 +204,10 @@ runExperiment <- function ()
         # Line-level hit counts
         lines <- covr::tally_coverage(counters, by="line")
         lines$filename <- ifelse(startsWith(lines$filename, paste0(root,"/")), substring(lines$filename, nchar(root)+2L), lines$filename)
+        lines <- rbind(lines[c("filename","line","value")], compiledCoverage(copies))
         lines$covered <- lines$value > 0
         lines$component <- ifelse(startsWith(lines$filename,"share/"), "experiments", sub("/.*$", "", lines$filename))
+        lines$component <- ifelse(lines$filename %~% "^[^/]+/src/", paste(lines$component,"(compiled)"), lines$component)
         
         summarise <- function (groups)
         {
@@ -124,6 +220,8 @@ runExperiment <- function ()
         byFile <- summarise(lines$filename)
         byFile <- byFile[order(byFile$percent, rownames(byFile)),]
         
+        # The tests set a narrow width, which would wrap the tables
+        options(width=max(getOption("width"), 120L))
         cat("Combined test coverage:\n\n")
         print(rbind(byComponent, total=data.frame(lines=nrow(lines), covered=sum(lines$covered), percent=round(100*mean(lines$covered),1))))
         

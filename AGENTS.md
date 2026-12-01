@@ -14,7 +14,7 @@ The set of experiment scripts shipped with TractoR is in `share/tractor/experime
 
 R function documentation generally uses `roxygen2`, although some core packages haven't yet fully adopted this. There is man-page documentation for the top-level binaries in `share/man/` and HTML documentation in `share/doc/`. The latter is an offline snapshot of the package's static website, which is at <https://tractor-mri.org.uk>. Other subdirectories of `share/tractor/` contain standard-space images, defaults and reference material.
 
-The top-level Makefile handles installation (`make install`), uninstallation (`make uninstall`), unit testing (`make utest`), integration testing (`make test`) and combined test coverage measurement (`make coverage`, which requires the `covr` package).
+The top-level Makefile handles installation (`make install`), uninstallation (`make uninstall`), unit testing (`make utest`), integration testing (`make test`) and combined test coverage measurement (`make coverage`, which requires the `covr` package; add `COMPILED_COVERAGE=true` to include C/C++ code, which also requires `gcov`).
 
 ## Testing
 

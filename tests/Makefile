@@ -21,6 +21,9 @@ export COLUMNS TRACTOR_HOME TRACTOR_PACKAGES TRACTOR PLOUGH FURROW
 UNIT_TESTED=tractor.base tractor.session tractor.graph
 COVERAGE_OUT=$(PWD)/tmp/coverage
 
+# Set to "true" to include compiled code in coverage (requires gcov)
+COMPILED_COVERAGE=false
+
 # Tests are run three levels down
 TRACTOR_TEST_DATA=../../../data
 export TRACTOR_TEST_DATA
@@ -46,7 +49,7 @@ unit-tests:
 
 # Run all tests with instrumented packages, then report coverage even if some fail
 coverage: clean
-	@$(TRACTOR) coverage instrument $(COVERAGE_OUT)
+	@$(TRACTOR) coverage instrument $(COVERAGE_OUT) CompiledCode:$(COMPILED_COVERAGE)
 	@TRACTOR_LIBRARY="`cat $(COVERAGE_OUT)/library`" COVR_TRACE_DIR=$(COVERAGE_OUT)/traces $(MAKE) -k unit-tests run-tests; \
 	 status=$$?; $(TRACTOR) coverage report $(COVERAGE_OUT) && exit $$status
 
