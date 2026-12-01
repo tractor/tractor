@@ -33,8 +33,9 @@ jobs:
         r-version: ${{ matrix.R }}
     
     # igraph depends on glpk in the 2.0.x series, so this is required for deep testing
+    # (libcurl is needed by covr's dependencies, for coverage testing)
     - name: Install upstream system dependencies
-      run: sudo apt-get install -y libglpk-dev
+      run: sudo apt-get install -y libglpk-dev libcurl4-openssl-dev
     
     - name: Cache dependencies
       id: cache-deps
@@ -50,8 +51,27 @@ jobs:
     - name: Install main packages
       run: make install-main install-bin
     
+    # Coverage is measured with the latest R only, in place of the usual test run
+    - name: Install covr
+      if: ${{ matrix.R == 'release' }}
+      run: install.packages("covr", repos="https://cloud.r-project.org")
+      shell: Rscript {0}
+    
     - name: Run tests
+      if: ${{ matrix.R != 'release' }}
       run: make deeptest
+    
+    - name: Run tests with coverage
+      if: ${{ matrix.R == 'release' }}
+      run: make coverage
+    
+    - name: Upload coverage to Codecov
+      if: ${{ matrix.R == 'release' && !cancelled() }}
+      uses: codecov/codecov-action@v5
+      with:
+        files: tests/tmp/coverage/codecov.json
+        disable_search: true
+        token: ${{ secrets.CODECOV_TOKEN }}
     
     - name: Generate debug test output
       if: failure()
