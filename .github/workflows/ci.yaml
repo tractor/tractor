@@ -17,6 +17,9 @@ jobs:
   integration-check:
     # Posit's R builds for newer Ubuntu releases (26.04+) start at R 4.0.3
     runs-on: ${{ matrix.R == '3.6.2' && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    # Write access is needed to publish the coverage badge
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -66,13 +69,22 @@ jobs:
       if: ${{ matrix.R == 'release' }}
       run: make coverage
     
-    - name: Upload coverage to Codecov
-      if: ${{ matrix.R == 'release' && !cancelled() }}
-      uses: codecov/codecov-action@v5
-      with:
-        files: tests/tmp/coverage/codecov.json
-        disable_search: true
-        token: ${{ secrets.CODECOV_TOKEN }}
+    # The badge goes to its own branch, from pushes to master only, so the
+    # README can link to it (as in covr's example workflow)
+    - name: Publish coverage badge
+      if: ${{ matrix.R == 'release' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+      run: |
+        mkdir "$RUNNER_TEMP/badges"
+        cp tests/tmp/coverage/coverage.svg "$RUNNER_TEMP/badges"
+        cd "$RUNNER_TEMP/badges"
+        git init -b badges
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add coverage.svg
+        git commit -m "Update coverage badge"
+        git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     
     - name: Generate debug test output
       if: failure()

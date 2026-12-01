@@ -1,5 +1,5 @@
 #@args mode, output directory, [package names]
-#@desc Measure combined test coverage of TractoR's core packages and experiment scripts. The "instrument" mode installs the named core packages (by default all of them) into a "lib" subdirectory of the output directory, instruments them using covr::instrument_packages(), and writes a suitable value for the TRACTOR_LIBRARY environment variable to a "library" file there. Any TractoR process subsequently run with that library path and COVR_TRACE_DIR set to the "traces" subdirectory will record its coverage on exit, including that of the experiment script it runs. The "report" mode then merges the traces, prints a summary, and writes per-file results, the merged coverage object and a JSON file in Codecov's format into the output directory. If CompiledCode:true is given when instrumenting, C and C++ code is also built with gcov instrumentation (from a copy of each package's source, in a "src" subdirectory), and reported on using the "gcov" program. Requires covr 4.0.0 or later.
+#@desc Measure combined test coverage of TractoR's core packages and experiment scripts. The "instrument" mode installs the named core packages (by default all of them) into a "lib" subdirectory of the output directory, instruments them using covr::instrument_packages(), and writes a suitable value for the TRACTOR_LIBRARY environment variable to a "library" file there. Any TractoR process subsequently run with that library path and COVR_TRACE_DIR set to the "traces" subdirectory will record its coverage on exit, including that of the experiment script it runs. The "report" mode then merges the traces, prints a summary, and writes per-file results, the merged coverage object, an LCOV file and a coverage badge into the output directory (plus a summary for GitHub Actions, if running there). If CompiledCode:true is given when instrumenting, C and C++ code is also built with gcov instrumentation (from a copy of each package's source, in a "src" subdirectory), and reported on using the "gcov" program. Requires covr 4.0.0 or later.
 #@nohistory TRUE
 
 # Line-level coverage of the compiled code in packages built from the given
@@ -223,19 +223,36 @@ runExperiment <- function ()
         
         # The tests set a narrow width, which would wrap the tables
         options(width=max(getOption("width"), 120L))
+        summary <- rbind(byComponent, total=data.frame(lines=nrow(lines), covered=sum(lines$covered), percent=round(100*mean(lines$covered),1)))
         cat("Combined test coverage:\n\n")
-        print(rbind(byComponent, total=data.frame(lines=nrow(lines), covered=sum(lines$covered), percent=round(100*mean(lines$covered),1))))
+        print(summary)
         
         sink(file.path(outDir, "coverage.txt"))
         print(byFile)
         sink()
         
-        # Codecov's JSON format: {"coverage": {"<path>": {"<line>": <hits>, ...}, ...}}
-        json <- lapply(split(lines, lines$filename), function(x) {
+        # An LCOV file, for editor plugins, genhtml and coverage services.
+        # covr writes records for R code; any for compiled code are appended
+        lcovFile <- file.path(outDir, "lcov.info")
+        covr::lcov(counters, lcovFile)
+        compiled <- lines[lines$filename %~% "^[^/]+/src/",]
+        for (file in unique(compiled$filename))
+        {
+            x <- compiled[compiled$filename == file,]
             x <- x[order(x$line),]
-            as.list(structure(x$value, names=x$line))
-        })
-        writeLines(jsonlite::toJSON(list(coverage=json), auto_unbox=TRUE, digits=NA), file.path(outDir,"codecov.json"))
+            cat("TN:", paste0("SF:",file.path(root,file)), paste0("DA:",x$line,",",format(x$value,scientific=FALSE,trim=TRUE)), paste0("LF:",nrow(x)), paste0("LH:",sum(x$covered)), "end_of_record", "", sep="\n", file=lcovFile, append=TRUE)
+        }
+        
+        # A badge, showing the coverage of R code only
+        covr::badge(counters, file.path(outDir,"coverage.svg"))
+        
+        # A summary table for the run's page, if running in GitHub Actions
+        stepSummary <- Sys.getenv("GITHUB_STEP_SUMMARY")
+        if (stepSummary != "")
+        {
+            markdown <- c("## Test coverage", "", "| Component | Lines | Covered | Percent |", "|:--|--:|--:|--:|", paste0("| ", rownames(summary), " | ", summary$lines, " | ", summary$covered, " | ", summary$percent, "% |"), "")
+            cat(markdown, sep="\n", file=stepSummary, append=TRUE)
+        }
         
         cat(paste0("\nPer-file results written to ", file.path(outDir,"coverage.txt"), "\n"))
     }
