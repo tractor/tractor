@@ -47,7 +47,7 @@ unit-tests:
 # Run all tests with instrumented packages, then report coverage even if some fail
 coverage: clean
 	@$(TRACTOR) coverage instrument $(COVERAGE_OUT)
-	@TRACTOR_LIBRARY="`cat $(COVERAGE_OUT)/library`" COVERAGE_DIR=$(COVERAGE_OUT)/traces $(MAKE) -k unit-tests run-tests; \
+	@TRACTOR_LIBRARY="`cat $(COVERAGE_OUT)/library`" COVR_TRACE_DIR=$(COVERAGE_OUT)/traces $(MAKE) -k unit-tests run-tests; \
 	 status=$$?; $(TRACTOR) coverage report $(COVERAGE_OUT) && exit $$status
 
 debug-tests:

@@ -8,6 +8,13 @@
 #' session (see [callExperiment()] and [debugExperiment()] for convenient
 #' wrappers).
 #'
+#' If the `COVR_TRACE_DIR` environment variable is set and the `covr`
+#' package is available, the test coverage of the script's own functions is
+#' measured while `runExperiment()` runs, and saved into that directory. This
+#' complements the coverage of packages instrumented with
+#' [covr::instrument_packages()], and is used by the "coverage" experiment
+#' script.
+#'
 #' @param scriptFile A string giving the path to the experiment script.
 #' @param workingDirectory A string giving the working directory to change
 #'   to before running the experiment. Defaults to the current directory.
@@ -76,12 +83,14 @@ bootstrapExperiment <- function (scriptFile, workingDirectory = getwd(), outputL
     }
     
     withReportrHandlers({
-        # Functions registered on this hook (e.g. by coverage tooling) are
-        # called with the environment and path of the script after sourcing
-        hooks <- getHook("tractor.experimentSourced")
-        source(scriptFile, keep.source=(length(hooks) > 0))
-        for (hook in hooks)
-            hook(globalenv(), scriptFile)
+        # If COVR_TRACE_DIR is set, as for packages instrumented by covr,
+        # the script's coverage is saved there too
+        traceDir <- Sys.getenv("COVR_TRACE_DIR")
+        coverage <- (traceDir != "" && requireNamespace("covr",quietly=TRUE))
+        if (coverage)
+            traceDir <- expandFileName(traceDir)
+        
+        source(scriptFile, keep.source=coverage)
         
         if (!is.null(breakpoint))
             setBreakpoint(scriptFile, breakpoint, nameonly=FALSE)
@@ -111,7 +120,16 @@ bootstrapExperiment <- function (scriptFile, workingDirectory = getwd(), outputL
             if (profile)
                 Rprof("tractor-Rprof.out")
             
-            runExperiment()
+            if (coverage)
+            {
+                # Hide covr's frames from reportr, which otherwise counts them
+                # in the call depth shown in message prefixes, changing output
+                options(reportrStackFilterOut="^(covr::with_coverage\\(|collect_coverage\\(code\\)|withr::with_envvar\\(c\\(R_COVR|force\\(code\\))")
+                experimentCoverage <- covr::with_coverage(runExperiment(), env=globalenv())
+                saveRDS(experimentCoverage, tempfile("tractor_experiment_", traceDir, ".rds"))
+            }
+            else
+                runExperiment()
             
             if (profile)
                 Rprof(NULL)

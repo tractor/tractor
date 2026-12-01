@@ -57,6 +57,14 @@ the \code{tractor} shell command, but can also be used directly from an R
 session (see \code{\link[=callExperiment]{callExperiment()}} and \code{\link[=debugExperiment]{debugExperiment()}} for convenient
 wrappers).
 }
+\details{
+If the \code{COVR_TRACE_DIR} environment variable is set and the \code{covr}
+package is available, the test coverage of the script's own functions is
+measured while \code{runExperiment()} runs, and saved into that directory. This
+complements the coverage of packages instrumented with
+\code{\link[covr:instrument_packages]{covr::instrument_packages()}}, and is used by the "coverage" experiment
+script.
+}
 \references{
 Please cite the following reference when using TractoR in your
 work:
