@@ -17,6 +17,10 @@ PLOUGH=$(TRACTOR_HOME)/bin/plough -q -z -i -v0
 FURROW=$(TRACTOR_HOME)/bin/furrow -z
 export COLUMNS TRACTOR_HOME TRACTOR_PACKAGES TRACTOR PLOUGH FURROW
 
+# Packages with unit tests, and the coverage output directory
+UNIT_TESTED=tractor.base tractor.session tractor.graph
+COVERAGE_OUT=$(PWD)/tmp/coverage
+
 # Tests are run three levels down
 TRACTOR_TEST_DATA=../../../data
 export TRACTOR_TEST_DATA
@@ -33,8 +37,18 @@ fullclean: clean
 run-tests:
 	@mkdir -p tmp
 	@$(MAKE) `find . -name '0*.sh' -print | sort | sed 's/\.sh$$/\.out/'` || exit 1
-	@rm -rf tmp/*
+	@rm -rf tmp/[0-9]*
 	@echo "All tests completed"
+
+# Unit tests need to be run from the top level, where the package sources are
+unit-tests:
+	@cd .. && for package in $(UNIT_TESTED); do $(TRACTOR_HOME)/bin/tractor -z -i -v0 unit-test $$package || exit 1; done
+
+# Run all tests with instrumented packages, then report coverage even if some fail
+coverage: clean
+	@$(TRACTOR) coverage instrument $(COVERAGE_OUT)
+	@TRACTOR_LIBRARY="`cat $(COVERAGE_OUT)/library`" COVERAGE_DIR=$(COVERAGE_OUT)/traces $(MAKE) -k unit-tests run-tests; \
+	 status=$$?; $(TRACTOR) coverage report $(COVERAGE_OUT) && exit $$status
 
 debug-tests:
 	@$(MAKE) run-tests TRACTOR="$(TRACTOR) -d" DEBUG=1

@@ -112,11 +112,12 @@ dtest:
 	@cd tests && $(MAKE) debug-tests R=$(R)
 
 utest: lib/R/tinytest lib/R/oro.nifti lib/R/igraph
-	@$(ENV) TRACTOR_HOME=. TRACTOR_PACKAGES=tractor.utils bin/tractor -i -v0 unit-test tractor.base
-	@$(ENV) TRACTOR_HOME=. TRACTOR_PACKAGES=tractor.utils bin/tractor -i -v0 unit-test tractor.session
-	@$(ENV) TRACTOR_HOME=. TRACTOR_PACKAGES=tractor.utils bin/tractor -i -v0 unit-test tractor.graph
+	@cd tests && $(MAKE) unit-tests R=$(R)
 
 deeptest: utest test
+
+coverage: lib/R/tinytest lib/R/oro.nifti lib/R/igraph bin/furrow
+	@cd tests && $(MAKE) coverage R=$(R)
 
 create-md5:
 	@$(GIT) ls-files | grep -v -e '^lib/' -e '^md5\.txt' -e '\.git' -e 'tests/data/images' | xargs $(MD5) -r >md5.txt
