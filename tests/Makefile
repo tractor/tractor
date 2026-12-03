@@ -10,7 +10,7 @@ TEE=tee
 
 DEBUG=0
 COLUMNS=40
-TRACTOR_HOME=$(PWD)/..
+TRACTOR_HOME=$(CURDIR)/..
 TRACTOR_PACKAGES=tractor.utils
 TRACTOR=$(TRACTOR_HOME)/bin/tractor -q -z -i -v0
 PLOUGH=$(TRACTOR_HOME)/bin/plough -q -z -i -v0
@@ -19,7 +19,7 @@ export COLUMNS TRACTOR_HOME TRACTOR_PACKAGES TRACTOR PLOUGH FURROW
 
 # Packages with unit tests, and the coverage output directory
 UNIT_TESTED=tractor.base tractor.session tractor.graph
-COVERAGE_OUT=$(PWD)/tmp/coverage
+COVERAGE_OUT=$(CURDIR)/tmp/coverage
 
 # Set to "true" to include compiled code in coverage (requires gcov)
 COMPILED_COVERAGE=false
@@ -27,6 +27,8 @@ COMPILED_COVERAGE=false
 # Tests are run three levels down
 TRACTOR_TEST_DATA=../../../data
 export TRACTOR_TEST_DATA
+
+.PHONY: all clean fullclean run-tests unit-tests coverage debug-tests create-tests
 
 all: run-tests
 
@@ -53,6 +55,7 @@ coverage: clean
 	@TRACTOR_LIBRARY="`cat $(COVERAGE_OUT)/library`" COVR_TRACE_DIR=$(COVERAGE_OUT)/traces $(MAKE) -k unit-tests run-tests; \
 	 status=$$?; $(TRACTOR) coverage report $(COVERAGE_OUT) && exit $$status
 
+# Debug output goes to tmp/<group>/<test>.debug rather than the .out target, so it never marks a test as passed
 debug-tests:
 	@$(MAKE) run-tests TRACTOR="$(TRACTOR) -d" DEBUG=1
 
@@ -67,7 +70,7 @@ create-tests:
 	 	$(ECHO) "SKIPPED"; \
 	 elif test $(DEBUG) -eq 1; then \
 	 	$(ECHO) "$<"; \
-	 	cd tmp/$* && $(BASH) "../../../$<" 2>&1 | $(TEE) "../../../$@"; \
+	 	cd tmp/$* && $(BASH) "../../../$<" 2>&1 | $(TEE) "$(CURDIR)/tmp/$*.debug"; \
 	 else \
 	 	$(TIME) ( cd tmp/$* && $(BASH) "../../../$<" >"../../../$@" 2>&1 ) >tmp/$*/.time 2>&1 || ( $(ECHO) "FAIL"; cat $@; rm -f $@; exit 1 ); \
 		real=`grep '^real' tmp/$*/.time | sed 's/real *//'`; $(DIFF) $*.save $@ >tmp/$*/.diff 2>&1 && ( $(ECHO) "OK ($$real s)" ) || ( $(ECHO) "FAIL"; cat tmp/$*/.diff; rm -f $@; exit 1 ); \
