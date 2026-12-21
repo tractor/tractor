@@ -1,0 +1,75 @@
+#!/usr/bin/env -S Rscript --vanilla
+
+# This file may be run as a command, or source()d to create a tractor()
+# function for interactive use
+
+# TractoR's own packages, including those needed here, are installed under
+# TRACTOR_HOME, so it must be found, or guessed from the path to this file,
+# before anything else can be done
+local({
+    homePath <- Sys.getenv("TRACTOR_HOME")
+    if (homePath == "")
+    {
+        # Rscript passes the path as an argument, but source() stores it
+        path <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))
+        for (frame in rev(sys.frames()))
+        {
+            if (length(path) == 0 && exists("ofile", envir=frame, inherits=FALSE))
+                path <- get("ofile", envir=frame)
+        }
+        if (length(path) != 1 || !file.exists(path))
+            stop("TRACTOR_HOME is not set and cannot be guessed")
+        homePath <- file.path(dirname(normalizePath(path)), "..")
+        message("Note: The TRACTOR_HOME environment variable is not set; it will be guessed")
+    }
+    Sys.setenv(TRACTOR_HOME=normalizePath(homePath))
+    
+    libraryPath <- file.path(Sys.getenv("TRACTOR_HOME"), "lib", "R")
+    if (dir.exists(libraryPath))
+    {
+        .libPaths(c(libraryPath, .libPaths()))
+        Sys.setenv(R_LIBS=libraryPath)
+    }
+})
+
+tractor <- arrg::arrg("tractor",
+    opt("o,options",    "Do not run the script, but instead produce a list of the options that it supports, along with their default values"),
+    opt("l,log",        "Direct output to a log file as well as to stdout"),
+    opt("d,debug",      "Produce debugging output. Equivalent to '-v 3'"),
+    opt("z,nohistory",  "Do not write the command line used into a history log file"),
+    opt("q,quiet",      "Run in quiet mode. The tractor script will not produce any output of its own"),
+    opt("f,profile",    "Profile the performance of the script"),
+    opt("b,batch",      "Run in batch mode, which is entirely noninteractive, and will produce no output until it finishes running"),
+    opt("i,noconfig",   "Ignore any personal config files in ~/.tractor"),
+    opt("v,verbose",    "Adjust the verbosity of output generated. The level should be between 0 (least) to 3 (most)", arg="level", default=1L),
+    opt("a,arch",       "Specify a subarchitecture for R (ignored, since R is already running)", arg="arch"),
+    opt("p,parallel",   "Parallelisation factor (deprecated: use \"plough\" instead)", arg="factor", default=1L),
+    opt("w,workdir",    "Specify the working directory, which will be created if necessary", arg="dir", default=Sys.getenv("TRACTOR_WORKING_DIR",".")),
+    opt("c,config",     "Specify a configuration file in YAML format. May be given more than once", arg="file", multiple=TRUE),
+    patterns=pat("script", "args...?", .options=TRUE),
+    interleave=FALSE,
+    defaults=function (opts) if (!opts$noconfig) tractor.utils::tractorDefaults(),
+    header=c(paste0("tractor (program v3.5.0, distribution v", readLines(file.path(Sys.getenv("TRACTOR_HOME"),"VERSION"),warn=FALSE)[1], ")"), "Run a TractoR experiment script in R"),
+    footer=c("The script, a text file containing R code, need not be specified with the '.R' extension. The program searches in the current working directory for the specified script first, followed by ~/.tractor, any directories in $TRACTOR_PATH, the experiment directories of any packages in $TRACTOR_PACKAGES, and finally the share/tractor/experiments directory under $TRACTOR_HOME. The man page has details.", "", "To find out what scripts are available, type \"tractor list\". To find out what a given script does, type \"tractor -o (script name)\"."))
+
+tractor <- tractor$run(function (opts) {
+    if (!opts$quiet && !is.na(opts$arch))
+        message("Note: The '-a' option is ignored, since R is already running")
+    if (!opts$quiet && opts$parallel != 1L)
+        message("The '-p' option is deprecated; use \"plough\" instead")
+    
+    status <- tractor.utils::launchExperiment(opts$script, opts$args,
+        workingDirectory = opts$workdir,
+        verbosity = if (opts$debug) 3L else opts$verbose,
+        configFiles = opts$config[!is.na(opts$config)],
+        log = opts$log,
+        batch = opts$batch,
+        history = !opts$nohistory,
+        quiet = opts$quiet,
+        profile = opts$profile,
+        describe = opts$options,
+        userConfig = !opts$noconfig,
+        parallelisationFactor = opts$parallel)
+    
+    arrg::exit(status)
+})
