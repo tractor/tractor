@@ -17,7 +17,7 @@
 #'   files (see [readYaml()]), or `NULL`.
 #' @param configText A single string containing whitespace-separated
 #'   arguments and `name:value` configuration pairs, as would typically be
-#'   assembled from the command line.
+#'   assembled from the command line. Ignored if `arguments` is given.
 #' @param parallelisationFactor An integer giving the number of cores to
 #'   parallelise over, if the `parallel` package is available. Values of
 #'   one or less disable parallelisation.
@@ -31,6 +31,10 @@
 #'   the R debugger.
 #' @param breakpoint A string identifying a location within `scriptFile` at
 #'   which to set a breakpoint (see `setBreakpoint()`), or `NULL` for none.
+#' @param arguments A character vector of arguments and `name:value`
+#'   configuration pairs, already separated as on the command line. Unlike
+#'   `configText`, elements are not split further, so arguments containing
+#'   whitespace survive intact. If `NULL`, the default, `configText` is used.
 #' @return Called for its side effect of running the experiment script. If
 #'   `scriptFile` does not define a `runExperiment()` function, `NULL` is
 #'   returned invisibly without further action.
@@ -42,7 +46,7 @@
 #' Clark (2011). TractoR: Magnetic resonance imaging and tractography with R.
 #' Journal of Statistical Software 44(8):1-18. \doi{10.18637/jss.v044.i08}.
 #' @export
-bootstrapExperiment <- function (scriptFile, workingDirectory = getwd(), outputLevel = OL$Warning, configFiles = NULL, configText = NULL, parallelisationFactor = 1, profile = FALSE, standalone = TRUE, debug = FALSE, breakpoint = NULL)
+bootstrapExperiment <- function (scriptFile, workingDirectory = getwd(), outputLevel = OL$Warning, configFiles = NULL, configText = NULL, parallelisationFactor = 1, profile = FALSE, standalone = TRUE, debug = FALSE, breakpoint = NULL, arguments = NULL)
 {
     profile <- as.logical(profile)
     
@@ -82,7 +86,7 @@ bootstrapExperiment <- function (scriptFile, workingDirectory = getwd(), outputL
             setBreakpoint(scriptFile, breakpoint, nameonly=FALSE)
         
         config <- list()
-        textFragments <- ore.split("\\s+", configText)
+        textFragments <- (if (is.null(arguments)) ore.split("\\s+", configText) else as.character(arguments))
         labelled <- textFragments %~% "^\\s*(\\w+):(.+?)\\s*$"
         match <- ore.lastmatch(FALSE)
         for (i in which(labelled))

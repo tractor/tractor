@@ -7,7 +7,7 @@
 bootstrapExperiment(scriptFile, workingDirectory = getwd(),
   outputLevel = OL$Warning, configFiles = NULL, configText = NULL,
   parallelisationFactor = 1, profile = FALSE, standalone = TRUE,
-  debug = FALSE, breakpoint = NULL)
+  debug = FALSE, breakpoint = NULL, arguments = NULL)
 }
 \arguments{
 \item{scriptFile}{A string giving the path to the experiment script.}
@@ -23,7 +23,7 @@ files (see \code{\link[=readYaml]{readYaml()}}), or \code{NULL}.}
 
 \item{configText}{A single string containing whitespace-separated
 arguments and \code{name:value} configuration pairs, as would typically be
-assembled from the command line.}
+assembled from the command line. Ignored if \code{arguments} is given.}
 
 \item{parallelisationFactor}{An integer giving the number of cores to
 parallelise over, if the \code{parallel} package is available. Values of
@@ -42,6 +42,11 @@ the R debugger.}
 
 \item{breakpoint}{A string identifying a location within \code{scriptFile} at
 which to set a breakpoint (see \code{setBreakpoint()}), or \code{NULL} for none.}
+
+\item{arguments}{A character vector of arguments and \code{name:value}
+configuration pairs, already separated as on the command line. Unlike
+\code{configText}, elements are not split further, so arguments containing
+whitespace survive intact. If \code{NULL}, the default, \code{configText} is used.}
 }
 \value{
 Called for its side effect of running the experiment script. If
